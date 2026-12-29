@@ -18,6 +18,7 @@
   const CANNON_LENGTH = 56;
   const CANNON_RADIUS = 20;
   const MAX_SHOTS = 5;
+  const PAR_SHOTS = 2;
   const STAGE_DURATION = 60;
 
   const STATES = {
@@ -58,6 +59,13 @@
 
   function setState(nextState) {
     state = nextState;
+  }
+
+  function getStarRating() {
+    const shotsUsed = MAX_SHOTS - shotsLeft;
+    if (shotsUsed <= PAR_SHOTS) return 3;
+    if (shotsUsed === PAR_SHOTS + 1) return 2;
+    return 1;
   }
 
   function restartStage() {
@@ -567,6 +575,22 @@
       const subtitle =
         state === STATES.BOOT ? "Press Space to Start" : "Press R to Restart Stage";
       ctx.fillText(subtitle, width / 2, height / 2 + 24);
+
+      if (state === STATES.WIN) {
+        const stars = getStarRating();
+        const starText = "★".repeat(stars) + "☆".repeat(3 - stars);
+        ctx.fillStyle = "#facc15";
+        ctx.font = "700 30px system-ui, sans-serif";
+        ctx.fillText(starText, width / 2, height / 2 + 64);
+
+        ctx.fillStyle = "#cbd5e1";
+        ctx.font = "500 15px system-ui, sans-serif";
+        ctx.fillText(
+          `Score: ${score}  |  Shots: ${MAX_SHOTS - shotsLeft} (Par: ${PAR_SHOTS})`,
+          width / 2,
+          height / 2 + 98
+        );
+      }
     }
   }
 

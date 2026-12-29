@@ -18,7 +18,7 @@
   const CANNON_LENGTH = 56;
   const CANNON_RADIUS = 20;
   const MAX_SHOTS = 5;
-  const PAR_SHOTS = 2;
+  const PAR_SHOTS = 3;
   const STAGE_DURATION = 60;
 
   const STATES = {
@@ -86,32 +86,30 @@
 
     targets.length = 0;
     targets.push(
-      { x: Math.max(width - 160, width * 0.72), y: height - 110, radius: 24, hit: false },
-      { x: Math.max(width - 90, width * 0.85), y: height - 190, radius: 22, hit: false }
+      { x: width * 0.45, y: height - 250, radius: 24, hit: false },
+      { x: width * 0.72, y: height - 180, radius: 24, hit: false },
+      { x: Math.max(width - 100, width * 0.86), y: height - 100, radius: 22, hit: false }
     );
 
     springPads.length = 0;
-    springPads.push({
-      x: width * 0.36,
-      y: height - 48,
-      w: 90,
-      h: 12,
-    });
+    springPads.push(
+      { x: width * 0.34, y: height - 48, w: 96, h: 12 },
+      { x: width * 0.62, y: height - 48, w: 96, h: 12 }
+    );
 
     bumperOrbs.length = 0;
     bumperOrbs.push({
-      x: width * 0.55,
-      y: height - 220,
+      x: width * 0.56,
+      y: height - 250,
       radius: 26,
     });
 
     stoneWalls.length = 0;
-    stoneWalls.push({
-      x: width * 0.48,
-      y: height - 150,
-      w: 28,
-      h: 114,
-    });
+    // Static platforms
+    stoneWalls.push(
+      { x: width * 0.66, y: height - 135, w: 120, h: 20 },
+      { x: width * 0.48, y: height - 140, w: 24, h: 104 }
+    );
   }
 
   function resizeCanvas() {

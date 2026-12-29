@@ -231,21 +231,40 @@
     ctx.fillRect(0, height - 36, width, 36);
   }
 
+  function drawTrajectoryPreview() {
+    if (state !== STATES.PLAY) return;
+
+    let px = cannon.x + Math.cos(cannon.angle) * CANNON_LENGTH;
+    let py = cannon.y + Math.sin(cannon.angle) * CANNON_LENGTH;
+    let vx = Math.cos(cannon.angle) * cannon.power;
+    let vy = Math.sin(cannon.angle) * cannon.power;
+
+    const stepDt = 0.04;
+    const maxSteps = 28;
+
+    for (let i = 0; i < maxSteps; i++) {
+      vy += GRAVITY * stepDt;
+      px += vx * stepDt;
+      py += vy * stepDt;
+
+      if (px < 0 || px > width || py > height - 36) {
+        break;
+      }
+
+      const alpha = 0.85 * (1 - i / maxSteps);
+      ctx.beginPath();
+      ctx.arc(px, py, 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+      ctx.fill();
+    }
+  }
+
   function drawCannon() {
-    // Aim guide line
-    const guideLen = 30 + ((cannon.power - MIN_POWER) / (MAX_POWER - MIN_POWER)) * 60;
+    drawTrajectoryPreview();
+
     ctx.save();
     ctx.translate(cannon.x, cannon.y);
     ctx.rotate(cannon.angle);
-
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
-    ctx.lineWidth = 2;
-    ctx.setLineDash([6, 6]);
-    ctx.beginPath();
-    ctx.moveTo(CANNON_LENGTH, 0);
-    ctx.lineTo(CANNON_LENGTH + guideLen, 0);
-    ctx.stroke();
-    ctx.setLineDash([]);
 
     // Barrel
     ctx.fillStyle = "#475569";

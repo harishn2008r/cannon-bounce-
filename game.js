@@ -160,6 +160,16 @@
     5: { accent: "#a855f7", barrel: "#312e81", trim: "#d8b4fe" },
   };
 
+  const STAGE_GIFTS = {
+    1: "🎁 Gift Unlocked: Golden Mascot Helmet",
+    2: "🎁 Gift Unlocked: Turbo Spring Boots",
+    3: "🎁 Gift Unlocked: Windbreaker Cape",
+    4: "🎁 Gift Unlocked: Sky Elevator Badge",
+    5: "🏆 Grand Gift: Master Cannonier Crown!",
+  };
+
+  const unlockedGifts = new Set();
+
   const targets = [];
   const springPads = [];
   const bumperOrbs = [];
@@ -556,6 +566,7 @@
             if (targets.every((item) => item.hit)) {
               projectiles.splice(i, 1);
               removed = true;
+              unlockedGifts.add(currentStage);
               playVictoryFanfare();
               setState(STATES.WIN);
             }
@@ -584,12 +595,91 @@
   }
 
   function drawSky() {
-    ctx.fillStyle = skyGrad || "#38bdf8";
+    if (currentStage === 4) {
+      // Sunset Peaks
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, "#7c2d12");
+      grad.addColorStop(0.55, "#ea580c");
+      grad.addColorStop(1, "#fde047");
+      ctx.fillStyle = grad;
+    } else if (currentStage === 5) {
+      // Starry Night
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, "#090d16");
+      grad.addColorStop(0.65, "#1e1b4b");
+      grad.addColorStop(1, "#312e81");
+      ctx.fillStyle = grad;
+    } else {
+      ctx.fillStyle = skyGrad || "#38bdf8";
+    }
     ctx.fillRect(0, 0, width, height);
+
+    const groundY = height - 36;
+
+    if (currentStage === 1) {
+      // Sunny Meadow: rolling hills & clouds
+      ctx.fillStyle = "rgba(255, 255, 255, 0.7)";
+      ctx.beginPath();
+      ctx.arc(width * 0.22, height * 0.2, 26, 0, Math.PI * 2);
+      ctx.arc(width * 0.26, height * 0.19, 32, 0, Math.PI * 2);
+      ctx.arc(width * 0.3, height * 0.21, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(34, 197, 94, 0.35)";
+      ctx.beginPath();
+      ctx.arc(width * 0.25, groundY + 40, 180, Math.PI, 0);
+      ctx.arc(width * 0.75, groundY + 50, 220, Math.PI, 0);
+      ctx.fill();
+    } else if (currentStage === 2) {
+      // Emerald Valley: mountain silhouettes
+      ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+      ctx.beginPath();
+      ctx.moveTo(0, groundY);
+      ctx.lineTo(width * 0.2, groundY - 140);
+      ctx.lineTo(width * 0.42, groundY);
+      ctx.lineTo(width * 0.65, groundY - 170);
+      ctx.lineTo(width, groundY);
+      ctx.closePath();
+      ctx.fill();
+    } else if (currentStage === 3) {
+      // Windy Canyon: mesas & wind streaks
+      ctx.fillStyle = "rgba(20, 184, 166, 0.25)";
+      ctx.fillRect(width * 0.15, groundY - 110, 110, 110);
+      ctx.fillRect(width * 0.65, groundY - 140, 130, 140);
+
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const wy = height * (0.2 + i * 0.14);
+        const wx = ((width - ((stageClock * 180 + i * 210) % (width + 120))) + width) % width;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.lineTo(wx - 55, wy);
+        ctx.stroke();
+      }
+    } else if (currentStage === 4) {
+      // Sunset Peaks: glowing sun & silhouettes
+      ctx.fillStyle = "rgba(254, 240, 138, 0.55)";
+      ctx.beginPath();
+      ctx.arc(width * 0.78, height * 0.32, 48, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (currentStage === 5) {
+      // Starry Night: twinkling stars & moon
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      for (let i = 0; i < 18; i++) {
+        const sx = ((i * 137) % 100) * (width / 100);
+        const sy = ((i * 73) % 55) * (height / 100);
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(width * 0.82, height * 0.18, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     // Ground
     ctx.fillStyle = "#1e293b";
-    ctx.fillRect(0, height - 36, width, 36);
+    ctx.fillRect(0, groundY, width, 36);
   }
 
   function drawTrajectoryPreview() {
@@ -867,6 +957,13 @@
           width / 2,
           height / 2 + 98
         );
+
+        const giftText = STAGE_GIFTS[currentStage];
+        if (giftText) {
+          ctx.fillStyle = "#4ade80";
+          ctx.font = "600 16px system-ui, sans-serif";
+          ctx.fillText(giftText, width / 2, height / 2 + 128);
+        }
       }
     }
   }

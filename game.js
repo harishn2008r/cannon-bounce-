@@ -14,7 +14,7 @@
   const MIN_POWER = 420;
   const MAX_POWER = 920;
   const POWER_STEP_PER_SEC = 360;
-  const GRAVITY = 680;
+  const GRAVITY = 900;
   const CANNON_LENGTH = 56;
   const CANNON_RADIUS = 20;
   const MAX_SHOTS = 5;
@@ -41,6 +41,9 @@
   };
 
   const targets = [];
+  const springPads = [];
+  const bumperOrbs = [];
+  const stoneWalls = [];
 
   const keys = {
     up: false,
@@ -71,6 +74,29 @@
       { x: Math.max(width - 160, width * 0.72), y: height - 110, radius: 24, hit: false },
       { x: Math.max(width - 90, width * 0.85), y: height - 190, radius: 22, hit: false }
     );
+
+    springPads.length = 0;
+    springPads.push({
+      x: width * 0.36,
+      y: height - 48,
+      w: 90,
+      h: 12,
+    });
+
+    bumperOrbs.length = 0;
+    bumperOrbs.push({
+      x: width * 0.55,
+      y: height - 220,
+      radius: 26,
+    });
+
+    stoneWalls.length = 0;
+    stoneWalls.push({
+      x: width * 0.48,
+      y: height - 150,
+      w: 28,
+      h: 114,
+    });
   }
 
   function resizeCanvas() {
@@ -191,12 +217,87 @@
       cannon.power = clampPower(cannon.power - POWER_STEP_PER_SEC * dt);
     }
 
+    const groundY = height - 36;
+
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.vy += GRAVITY * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
+      // Ground bounce
+      if (p.y + p.radius >= groundY) {
+        p.y = groundY - p.radius;
+        p.vy = -p.vy * 0.65;
+        p.vx *= 0.88;
+        if (Math.abs(p.vy) < 40 && Math.abs(p.vx) < 30) {
+          projectiles.splice(i, 1);
+          continue;
+        }
+      }
+
+      // Spring pads
+      for (const pad of springPads) {
+        if (
+          p.x + p.radius > pad.x &&
+          p.x - p.radius < pad.x + pad.w &&
+          p.y + p.radius >= pad.y &&
+          p.y - p.radius <= pad.y + pad.h &&
+          p.vy > 0
+        ) {
+          p.y = pad.y - p.radius;
+          p.vy = -Math.max(Math.abs(p.vy) * 1.15, 620);
+        }
+      }
+
+      // Bumper orbs
+      for (const orb of bumperOrbs) {
+        const dx = p.x - orb.x;
+        const dy = p.y - orb.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = p.radius + orb.radius;
+        if (dist < minDist && dist > 0.001) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          p.x = orb.x + nx * minDist;
+          p.y = orb.y + ny * minDist;
+
+          const dot = p.vx * nx + p.vy * ny;
+          if (dot < 0) {
+            p.vx -= 2 * dot * nx;
+            p.vy -= 2 * dot * ny;
+            const speed = Math.hypot(p.vx, p.vy);
+            const boost = Math.max(speed * 1.08, 480) / (speed || 1);
+            p.vx *= boost;
+            p.vy *= boost;
+          }
+        }
+      }
+
+      // Stone walls (circle vs AABB)
+      for (const wall of stoneWalls) {
+        const closestX = Math.max(wall.x, Math.min(p.x, wall.x + wall.w));
+        const closestY = Math.max(wall.y, Math.min(p.y, wall.y + wall.h));
+        const dx = p.x - closestX;
+        const dy = p.y - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < p.radius * p.radius) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const nx = dx / dist;
+          const ny = dy / dist;
+          p.x = closestX + nx * p.radius;
+          p.y = closestY + ny * p.radius;
+
+          const dot = p.vx * nx + p.vy * ny;
+          if (dot < 0) {
+            p.vx = (p.vx - 2 * dot * nx) * 0.65;
+            p.vy = (p.vy - 2 * dot * ny) * 0.65;
+          }
+        }
+      }
+
+      // Targets
       for (const t of targets) {
         if (!t.hit && Math.hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius) {
           t.hit = true;
@@ -208,7 +309,7 @@
         }
       }
 
-      if (i < projectiles.length && (p.x < -50 || p.x > width + 50 || p.y > height + 50)) {
+      if (i < projectiles.length && (p.x < -50 || p.x > width + 50)) {
         projectiles.splice(i, 1);
       }
     }
@@ -354,17 +455,58 @@
     ctx.fillText("Launch: Space | Restart: R", 22, 112);
   }
 
+  function drawObstacles() {
+    // Spring pads
+    for (const pad of springPads) {
+      ctx.fillStyle = "#22c55e";
+      ctx.fillRect(pad.x, pad.y, pad.w, pad.h);
+      ctx.strokeStyle = "#86efac";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(pad.x, pad.y, pad.w, pad.h);
+    }
+
+    // Bumper orbs
+    for (const orb of bumperOrbs) {
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#a855f7";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#e9d5ff";
+      ctx.stroke();
+    }
+
+    // Stone walls
+    for (const wall of stoneWalls) {
+      ctx.fillStyle = "#64748b";
+      ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+      ctx.strokeStyle = "#94a3b8";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+  }
+
   function render() {
     drawSky();
+    drawObstacles();
     drawTargets();
     drawMascot();
     drawCannon();
 
-    // Projectiles
-    ctx.fillStyle = "#fbbf24";
+    // Flying mascot projectiles
     for (const p of projectiles) {
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#facc15";
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#854d0e";
+      ctx.stroke();
+
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath();
+      ctx.arc(p.x - 2.5, p.y - 2, 1.5, 0, Math.PI * 2);
+      ctx.arc(p.x + 2.5, p.y - 2, 1.5, 0, Math.PI * 2);
       ctx.fill();
     }
 

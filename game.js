@@ -140,6 +140,7 @@
 
   let width = 0;
   let height = 0;
+  let skyGrad = null;
   let lastTime = performance.now();
 
   const cannon = {
@@ -263,9 +264,15 @@
   }
 
   function resizeCanvas() {
-    const dpr = window.devicePixelRatio || 1;
-    width = window.innerWidth;
-    height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const nextWidth = window.innerWidth;
+    const nextHeight = window.innerHeight;
+    if (nextWidth === width && nextHeight === height) {
+      return;
+    }
+
+    width = nextWidth;
+    height = nextHeight;
 
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
@@ -273,6 +280,11 @@
     canvas.style.height = `${height}px`;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    skyGrad.addColorStop(0, "#0284c7");
+    skyGrad.addColorStop(0.65, "#38bdf8");
+    skyGrad.addColorStop(1, "#bae6fd");
 
     positionEntities();
   }
@@ -558,11 +570,7 @@
   }
 
   function drawSky() {
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
-    skyGrad.addColorStop(0, "#0284c7");
-    skyGrad.addColorStop(0.65, "#38bdf8");
-    skyGrad.addColorStop(1, "#bae6fd");
-    ctx.fillStyle = skyGrad;
+    ctx.fillStyle = skyGrad || "#38bdf8";
     ctx.fillRect(0, 0, width, height);
 
     // Ground

@@ -17,6 +17,17 @@
   const GRAVITY = 680;
   const CANNON_LENGTH = 56;
   const CANNON_RADIUS = 20;
+  const MAX_SHOTS = 5;
+
+  const STATES = {
+    BOOT: "boot",
+    PLAY: "play",
+    WIN: "win",
+    LOSE: "lose",
+  };
+
+  let state = STATES.BOOT;
+  let shotsLeft = MAX_SHOTS;
 
   let width = 0;
   let height = 0;
@@ -29,12 +40,38 @@
     power: 670,
   };
 
+  const target = {
+    x: 0,
+    y: 0,
+    radius: 26,
+  };
+
   const keys = {
     up: false,
     down: false,
   };
 
   const projectiles = [];
+
+  function setState(nextState) {
+    state = nextState;
+  }
+
+  function restartStage() {
+    projectiles.length = 0;
+    shotsLeft = MAX_SHOTS;
+    cannon.angle = -Math.PI / 4;
+    cannon.power = 670;
+    positionEntities();
+    setState(STATES.PLAY);
+  }
+
+  function positionEntities() {
+    cannon.x = Math.min(100, width * 0.12);
+    cannon.y = height - 60;
+    target.x = Math.max(width - 140, width * 0.8);
+    target.y = height - 100;
+  }
 
   function resizeCanvas() {
     const dpr = window.devicePixelRatio || 1;
@@ -48,8 +85,7 @@
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    cannon.x = Math.min(100, width * 0.12);
-    cannon.y = height - 60;
+    positionEntities();
   }
 
   function aimAt(clientX, clientY) {
@@ -66,6 +102,10 @@
   }
 
   function launchProjectile() {
+    if (state !== STATES.PLAY || shotsLeft <= 0) {
+      return;
+    }
+    shotsLeft -= 1;
     const muzzleX = cannon.x + Math.cos(cannon.angle) * CANNON_LENGTH;
     const muzzleY = cannon.y + Math.sin(cannon.angle) * CANNON_LENGTH;
     projectiles.push({
@@ -110,6 +150,10 @@
 
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
+    if (key === "r" && !e.repeat) {
+      restartStage();
+      return;
+    }
     if (key === "w" || e.key === "ArrowUp") {
       keys.up = true;
     } else if (key === "s" || e.key === "ArrowDown") {
@@ -117,7 +161,11 @@
     } else if (e.code === "Space") {
       e.preventDefault();
       if (!e.repeat) {
-        launchProjectile();
+        if (state === STATES.BOOT) {
+          setState(STATES.PLAY);
+        } else {
+          launchProjectile();
+        }
       }
     }
   });
@@ -132,6 +180,10 @@
   });
 
   function update(dt) {
+    if (state !== STATES.PLAY) {
+      return;
+    }
+
     if (keys.up) {
       cannon.power = clampPower(cannon.power + POWER_STEP_PER_SEC * dt);
     }
@@ -145,9 +197,21 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
+      const dx = p.x - target.x;
+      const dy = p.y - target.y;
+      if (Math.hypot(dx, dy) <= p.radius + target.radius) {
+        projectiles.splice(i, 1);
+        setState(STATES.WIN);
+        return;
+      }
+
       if (p.x < -50 || p.x > width + 50 || p.y > height + 50) {
         projectiles.splice(i, 1);
       }
+    }
+
+    if (shotsLeft === 0 && projectiles.length === 0) {
+      setState(STATES.LOSE);
     }
   }
 
@@ -169,6 +233,15 @@
     ctx.fillStyle = "#38bdf8";
     ctx.fill();
 
+    // Target
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, target.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#ef4444";
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "#fca5a5";
+    ctx.stroke();
+
     // Projectiles
     ctx.fillStyle = "#fbbf24";
     for (const p of projectiles) {
@@ -183,11 +256,36 @@
     ctx.font = "600 16px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`Angle: ${angleDeg}°`, 20, 20);
-    ctx.fillText(`Power: ${Math.round(cannon.power)} px/s (${MIN_POWER}-${MAX_POWER})`, 20, 44);
+    ctx.fillText(`State: ${state.toUpperCase()}`, 20, 20);
+    ctx.fillText(`Angle: ${angleDeg}°`, 20, 44);
+    ctx.fillText(`Power: ${Math.round(cannon.power)} px/s (${MIN_POWER}-${MAX_POWER})`, 20, 68);
+    ctx.fillText(`Shots Left: ${shotsLeft}`, 20, 92);
     ctx.fillStyle = "#94a3b8";
     ctx.font = "14px system-ui, sans-serif";
-    ctx.fillText("Mouse/Touch: Aim | W/S or Up/Down: Power | Space: Launch", 20, 72);
+    ctx.fillText("Mouse/Touch: Aim | W/S or Up/Down: Power | Space: Launch | R: Restart", 20, 120);
+
+    if (state !== STATES.PLAY) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = state === STATES.WIN ? "#4ade80" : state === STATES.LOSE ? "#f87171" : "#38bdf8";
+      ctx.font = "700 36px system-ui, sans-serif";
+      const title =
+        state === STATES.BOOT
+          ? "CANNON BOUNCE"
+          : state === STATES.WIN
+            ? "STAGE CLEARED!"
+            : "OUT OF SHOTS!";
+      ctx.fillText(title, width / 2, height / 2 - 20);
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "500 18px system-ui, sans-serif";
+      const subtitle =
+        state === STATES.BOOT ? "Press Space to Start" : "Press R to Restart Stage";
+      ctx.fillText(subtitle, width / 2, height / 2 + 24);
+    }
   }
 
   function loop(now) {

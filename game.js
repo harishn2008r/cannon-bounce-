@@ -305,6 +305,7 @@
       vy: Math.sin(cannon.angle) * cannon.power,
       radius: 8,
       hits: 0,
+      idleTime: 0,
     });
   }
 
@@ -408,107 +409,145 @@
     }
 
     const groundY = height - 36;
+    const SUBSTEPS = 2;
+    const subDt = dt / SUBSTEPS;
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
-      p.vx += windX * dt;
-      p.vy += GRAVITY * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
+      let removed = false;
 
-      // Ground bounce
-      if (p.y + p.radius >= groundY) {
-        p.y = groundY - p.radius;
-        p.vy = -p.vy * 0.65;
-        p.vx *= 0.88;
-        if (Math.abs(p.vy) < 40 && Math.abs(p.vx) < 30) {
-          projectiles.splice(i, 1);
-          continue;
+      for (let s = 0; s < SUBSTEPS && !removed; s++) {
+        p.vx += windX * subDt;
+        p.vy += GRAVITY * subDt;
+        p.x += p.vx * subDt;
+        p.y += p.vy * subDt;
+
+        // Ground bounce
+        if (p.y + p.radius >= groundY) {
+          p.y = groundY - p.radius;
+          p.vy = Math.abs(p.vy) < 45 ? 0 : -p.vy * 0.65;
+          p.vx *= 0.88;
         }
-      }
 
-      // Spring pads
-      for (const pad of springPads) {
-        if (
-          p.x + p.radius > pad.x &&
-          p.x - p.radius < pad.x + pad.w &&
-          p.y + p.radius >= pad.y &&
-          p.y - p.radius <= pad.y + pad.h &&
-          p.vy > 0
-        ) {
-          p.y = pad.y - p.radius;
-          p.vy = -Math.max(Math.abs(p.vy) * 1.15, 620);
-          playSpringBoing();
+        // Spring pads
+        for (const pad of springPads) {
+          if (
+            p.x + p.radius > pad.x &&
+            p.x - p.radius < pad.x + pad.w &&
+            p.y + p.radius >= pad.y &&
+            p.y - p.radius <= pad.y + pad.h &&
+            p.vy > 0
+          ) {
+            p.y = pad.y - p.radius;
+            p.vy = -Math.max(Math.abs(p.vy) * 1.15, 620);
+            p.idleTime = 0;
+            playSpringBoing();
+          }
         }
-      }
 
-      // Bumper orbs
-      for (const orb of bumperOrbs) {
-        const dx = p.x - orb.x;
-        const dy = p.y - orb.y;
-        const dist = Math.hypot(dx, dy);
-        const minDist = p.radius + orb.radius;
-        if (dist < minDist && dist > 0.001) {
-          const nx = dx / dist;
-          const ny = dy / dist;
-          p.x = orb.x + nx * minDist;
-          p.y = orb.y + ny * minDist;
+        // Bumper orbs
+        for (const orb of bumperOrbs) {
+          const dx = p.x - orb.x;
+          const dy = p.y - orb.y;
+          const dist = Math.hypot(dx, dy);
+          const minDist = p.radius + orb.radius;
+          if (dist < minDist) {
+            const nx = dist > 0.001 ? dx / dist : 0;
+            const ny = dist > 0.001 ? dy / dist : -1;
+            p.x = orb.x + nx * minDist;
+            p.y = orb.y + ny * minDist;
 
-          const dot = p.vx * nx + p.vy * ny;
-          if (dot < 0) {
-            p.vx -= 2 * dot * nx;
-            p.vy -= 2 * dot * ny;
-            const speed = Math.hypot(p.vx, p.vy);
-            const boost = Math.max(speed * 1.08, 480) / (speed || 1);
-            p.vx *= boost;
-            p.vy *= boost;
-            playBumperChime();
+            const dot = p.vx * nx + p.vy * ny;
+            if (dot < 0) {
+              p.vx -= 2 * dot * nx;
+              p.vy -= 2 * dot * ny;
+              const speed = Math.hypot(p.vx, p.vy);
+              const boost = Math.max(speed * 1.08, 480) / (speed || 1);
+              p.vx *= boost;
+              p.vy *= boost;
+              p.idleTime = 0;
+              playBumperChime();
+            }
+          }
+        }
+
+        // Stone walls (circle vs AABB, including inside-box fallback)
+        for (const wall of stoneWalls) {
+          const closestX = Math.max(wall.x, Math.min(p.x, wall.x + wall.w));
+          const closestY = Math.max(wall.y, Math.min(p.y, wall.y + wall.h));
+          const dx = p.x - closestX;
+          const dy = p.y - closestY;
+          const distSq = dx * dx + dy * dy;
+
+          if (distSq < p.radius * p.radius) {
+            let nx = 0;
+            let ny = 0;
+            if (distSq > 0.0001) {
+              const dist = Math.sqrt(distSq);
+              nx = dx / dist;
+              ny = dy / dist;
+              p.x = closestX + nx * p.radius;
+              p.y = closestY + ny * p.radius;
+            } else {
+              // Center is inside AABB: push out along nearest edge
+              const leftPen = p.x - wall.x;
+              const rightPen = wall.x + wall.w - p.x;
+              const topPen = p.y - wall.y;
+              const bottomPen = wall.y + wall.h - p.y;
+              const minPen = Math.min(leftPen, rightPen, topPen, bottomPen);
+              if (minPen === topPen) {
+                ny = -1;
+                p.y = wall.y - p.radius;
+              } else if (minPen === bottomPen) {
+                ny = 1;
+                p.y = wall.y + wall.h + p.radius;
+              } else if (minPen === leftPen) {
+                nx = -1;
+                p.x = wall.x - p.radius;
+              } else {
+                nx = 1;
+                p.x = wall.x + wall.w + p.radius;
+              }
+            }
+
+            const dot = p.vx * nx + p.vy * ny;
+            if (dot < 0) {
+              p.vx = (p.vx - 2 * dot * nx) * 0.65;
+              p.vy = (p.vy - 2 * dot * ny) * 0.65;
+            }
+          }
+        }
+
+        // Targets
+        for (const t of targets) {
+          if (!t.hit && Math.hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius) {
+            t.hit = true;
+            p.hits += 1;
+            lastCombo = p.hits;
+            const timeBonus = Math.floor(stageTimeLeft);
+            score += (100 + timeBonus) * p.hits;
+
+            if (targets.every((item) => item.hit)) {
+              projectiles.splice(i, 1);
+              removed = true;
+              playVictoryFanfare();
+              setState(STATES.WIN);
+            }
+            break;
           }
         }
       }
 
-      // Stone walls (circle vs AABB)
-      for (const wall of stoneWalls) {
-        const closestX = Math.max(wall.x, Math.min(p.x, wall.x + wall.w));
-        const closestY = Math.max(wall.y, Math.min(p.y, wall.y + wall.h));
-        const dx = p.x - closestX;
-        const dy = p.y - closestY;
-        const distSq = dx * dx + dy * dy;
+      if (removed) continue;
 
-        if (distSq < p.radius * p.radius) {
-          const dist = Math.sqrt(distSq) || 0.001;
-          const nx = dx / dist;
-          const ny = dy / dist;
-          p.x = closestX + nx * p.radius;
-          p.y = closestY + ny * p.radius;
-
-          const dot = p.vx * nx + p.vy * ny;
-          if (dot < 0) {
-            p.vx = (p.vx - 2 * dot * nx) * 0.65;
-            p.vy = (p.vy - 2 * dot * ny) * 0.65;
-          }
-        }
+      // Prevent stuck mascot: despawn if settled at low speed or out of bounds
+      if (Math.hypot(p.vx, p.vy) < 35) {
+        p.idleTime += dt;
+      } else {
+        p.idleTime = 0;
       }
 
-      // Targets
-      for (const t of targets) {
-        if (!t.hit && Math.hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius) {
-          t.hit = true;
-          p.hits += 1;
-          lastCombo = p.hits;
-          const timeBonus = Math.floor(stageTimeLeft);
-          score += (100 + timeBonus) * p.hits;
-
-          if (targets.every((item) => item.hit)) {
-            projectiles.splice(i, 1);
-            playVictoryFanfare();
-            setState(STATES.WIN);
-          }
-          break;
-        }
-      }
-
-      if (i < projectiles.length && (p.x < -50 || p.x > width + 50)) {
+      if (p.idleTime > 0.35 || p.x < -50 || p.x > width + 50 || p.y > height + 50) {
         projectiles.splice(i, 1);
       }
     }

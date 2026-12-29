@@ -417,21 +417,35 @@
     ctx.stroke();
   }
 
+  function drawStar(cx, cy, spikes, outerRadius, innerRadius) {
+    let rot = (Math.PI / 2) * 3;
+    const step = Math.PI / spikes;
+
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - outerRadius);
+    for (let i = 0; i < spikes; i++) {
+      ctx.lineTo(cx + Math.cos(rot) * outerRadius, cy + Math.sin(rot) * outerRadius);
+      rot += step;
+      ctx.lineTo(cx + Math.cos(rot) * innerRadius, cy + Math.sin(rot) * innerRadius);
+      rot += step;
+    }
+    ctx.closePath();
+  }
+
   function drawTargets() {
     for (const t of targets) {
       if (t.hit) continue;
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
-      ctx.fillStyle = "#ef4444";
-      ctx.fill();
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#ffffff";
-      ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(t.x, t.y, t.radius * 0.45, 0, Math.PI * 2);
-      ctx.fillStyle = "#ffffff";
+      ctx.save();
+      ctx.shadowColor = "#fde047";
+      ctx.shadowBlur = 18;
+      drawStar(t.x, t.y, 5, t.radius, t.radius * 0.48);
+      ctx.fillStyle = "#facc15";
       ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = "#fef08a";
+      ctx.stroke();
+      ctx.restore();
     }
   }
 

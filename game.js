@@ -11,6 +11,106 @@
     return;
   }
 
+  // Web Audio synthesizer
+  let audioCtx = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        audioCtx = new AudioCtx();
+      }
+    }
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playCannonBlast() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(42, now + 0.18);
+
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.2);
+  }
+
+  function playSpringBoing() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    const osc = ac.createOscillator();
+    const gain = ac.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(220, now);
+    osc.frequency.exponentialRampToValueAtTime(640, now + 0.18);
+
+    gain.gain.setValueAtTime(0.25, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+
+    osc.connect(gain);
+    gain.connect(ac.destination);
+    osc.start(now);
+    osc.stop(now + 0.22);
+  }
+
+  function playBumperChime() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    [660, 990].forEach((freq, idx) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now + idx * 0.03);
+
+      gain.gain.setValueAtTime(0.18, now + idx * 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22 + idx * 0.03);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now + idx * 0.03);
+      osc.stop(now + 0.24 + idx * 0.03);
+    });
+  }
+
+  function playVictoryFanfare() {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const now = ac.currentTime;
+
+    const notes = [523.25, 659.25, 783.99, 1046.5];
+    notes.forEach((freq, idx) => {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      const start = now + idx * 0.09;
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(freq, start);
+
+      gain.gain.setValueAtTime(0.22, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28);
+
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(start);
+      osc.stop(start + 0.3);
+    });
+  }
+
   const MIN_POWER = 420;
   const MAX_POWER = 920;
   const POWER_STEP_PER_SEC = 360;
@@ -195,6 +295,7 @@
       return;
     }
     shotsLeft -= 1;
+    playCannonBlast();
     const muzzleX = cannon.x + Math.cos(cannon.angle) * CANNON_LENGTH;
     const muzzleY = cannon.y + Math.sin(cannon.angle) * CANNON_LENGTH;
     projectiles.push({
@@ -337,6 +438,7 @@
         ) {
           p.y = pad.y - p.radius;
           p.vy = -Math.max(Math.abs(p.vy) * 1.15, 620);
+          playSpringBoing();
         }
       }
 
@@ -360,6 +462,7 @@
             const boost = Math.max(speed * 1.08, 480) / (speed || 1);
             p.vx *= boost;
             p.vy *= boost;
+            playBumperChime();
           }
         }
       }
@@ -398,6 +501,7 @@
 
           if (targets.every((item) => item.hit)) {
             projectiles.splice(i, 1);
+            playVictoryFanfare();
             setState(STATES.WIN);
           }
           break;

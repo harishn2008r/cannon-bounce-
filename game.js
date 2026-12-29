@@ -40,11 +40,7 @@
     power: 670,
   };
 
-  const target = {
-    x: 0,
-    y: 0,
-    radius: 26,
-  };
+  const targets = [];
 
   const keys = {
     up: false,
@@ -67,10 +63,14 @@
   }
 
   function positionEntities() {
-    cannon.x = Math.min(100, width * 0.12);
+    cannon.x = Math.min(110, width * 0.14);
     cannon.y = height - 60;
-    target.x = Math.max(width - 140, width * 0.8);
-    target.y = height - 100;
+
+    targets.length = 0;
+    targets.push(
+      { x: Math.max(width - 160, width * 0.72), y: height - 110, radius: 24, hit: false },
+      { x: Math.max(width - 90, width * 0.85), y: height - 190, radius: 22, hit: false }
+    );
   }
 
   function resizeCanvas() {
@@ -197,15 +197,18 @@
       p.x += p.vx * dt;
       p.y += p.vy * dt;
 
-      const dx = p.x - target.x;
-      const dy = p.y - target.y;
-      if (Math.hypot(dx, dy) <= p.radius + target.radius) {
-        projectiles.splice(i, 1);
-        setState(STATES.WIN);
-        return;
+      for (const t of targets) {
+        if (!t.hit && Math.hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius) {
+          t.hit = true;
+          projectiles.splice(i, 1);
+          if (targets.every((item) => item.hit)) {
+            setState(STATES.WIN);
+          }
+          break;
+        }
       }
 
-      if (p.x < -50 || p.x > width + 50 || p.y > height + 50) {
+      if (i < projectiles.length && (p.x < -50 || p.x > width + 50 || p.y > height + 50)) {
         projectiles.splice(i, 1);
       }
     }
@@ -215,32 +218,114 @@
     }
   }
 
-  function render() {
-    ctx.fillStyle = "#0f172a";
+  function drawSky() {
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+    skyGrad.addColorStop(0, "#0284c7");
+    skyGrad.addColorStop(0.65, "#38bdf8");
+    skyGrad.addColorStop(1, "#bae6fd");
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Cannon barrel
+    // Ground
+    ctx.fillStyle = "#1e293b";
+    ctx.fillRect(0, height - 36, width, 36);
+  }
+
+  function drawCannon() {
     ctx.save();
     ctx.translate(cannon.x, cannon.y);
     ctx.rotate(cannon.angle);
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = "#475569";
     ctx.fillRect(0, -10, CANNON_LENGTH, 20);
     ctx.restore();
 
-    // Cannon base
     ctx.beginPath();
     ctx.arc(cannon.x, cannon.y, CANNON_RADIUS, 0, Math.PI * 2);
-    ctx.fillStyle = "#38bdf8";
-    ctx.fill();
-
-    // Target
-    ctx.beginPath();
-    ctx.arc(target.x, target.y, target.radius, 0, Math.PI * 2);
-    ctx.fillStyle = "#ef4444";
+    ctx.fillStyle = "#0f172a";
     ctx.fill();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = "#fca5a5";
+    ctx.strokeStyle = "#38bdf8";
     ctx.stroke();
+  }
+
+  function drawMascot() {
+    const mx = cannon.x - 46;
+    const my = cannon.y + 4;
+
+    // Body
+    ctx.beginPath();
+    ctx.arc(mx, my, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "#facc15";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#854d0e";
+    ctx.stroke();
+
+    // Eyes
+    ctx.fillStyle = "#0f172a";
+    ctx.beginPath();
+    ctx.arc(mx - 5, my - 3, 2.5, 0, Math.PI * 2);
+    ctx.arc(mx + 5, my - 3, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Mouth expression based on state
+    ctx.beginPath();
+    ctx.strokeStyle = "#0f172a";
+    ctx.lineWidth = 2;
+    if (state === STATES.WIN) {
+      ctx.arc(mx, my + 2, 6, 0, Math.PI);
+    } else if (state === STATES.LOSE) {
+      ctx.arc(mx, my + 8, 5, Math.PI, 0);
+    } else {
+      ctx.moveTo(mx - 4, my + 5);
+      ctx.lineTo(mx + 4, my + 5);
+    }
+    ctx.stroke();
+  }
+
+  function drawTargets() {
+    for (const t of targets) {
+      if (t.hit) continue;
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.radius, 0, Math.PI * 2);
+      ctx.fillStyle = "#ef4444";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ffffff";
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(t.x, t.y, t.radius * 0.45, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+    }
+  }
+
+  function drawHUD() {
+    const angleDeg = Math.round((cannon.angle * 180) / Math.PI);
+    const remainingTargets = targets.filter((t) => !t.hit).length;
+
+    ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+    ctx.fillRect(12, 12, 360, 122);
+
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "600 15px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "top";
+    ctx.fillText(`State: ${state.toUpperCase()}  |  Targets: ${remainingTargets}`, 22, 20);
+    ctx.fillText(`Angle: ${angleDeg}°  |  Power: ${Math.round(cannon.power)} px/s`, 22, 44);
+    ctx.fillText(`Shots Left: ${shotsLeft}`, 22, 68);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.fillText("Aim: Mouse/Touch | Power: W/S or Arrows", 22, 94);
+    ctx.fillText("Launch: Space | Restart: R", 22, 112);
+  }
+
+  function render() {
+    drawSky();
+    drawTargets();
+    drawMascot();
+    drawCannon();
 
     // Projectiles
     ctx.fillStyle = "#fbbf24";
@@ -250,19 +335,7 @@
       ctx.fill();
     }
 
-    // HUD
-    const angleDeg = Math.round((cannon.angle * 180) / Math.PI);
-    ctx.fillStyle = "#f8fafc";
-    ctx.font = "600 16px system-ui, sans-serif";
-    ctx.textAlign = "left";
-    ctx.textBaseline = "top";
-    ctx.fillText(`State: ${state.toUpperCase()}`, 20, 20);
-    ctx.fillText(`Angle: ${angleDeg}°`, 20, 44);
-    ctx.fillText(`Power: ${Math.round(cannon.power)} px/s (${MIN_POWER}-${MAX_POWER})`, 20, 68);
-    ctx.fillText(`Shots Left: ${shotsLeft}`, 20, 92);
-    ctx.fillStyle = "#94a3b8";
-    ctx.font = "14px system-ui, sans-serif";
-    ctx.fillText("Mouse/Touch: Aim | W/S or Up/Down: Power | Space: Launch | R: Restart", 20, 120);
+    drawHUD();
 
     if (state !== STATES.PLAY) {
       ctx.fillStyle = "rgba(15, 23, 42, 0.72)";

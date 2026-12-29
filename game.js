@@ -637,7 +637,9 @@
           ? "CANNON BOUNCE"
           : state === STATES.WIN
             ? "STAGE CLEARED!"
-            : "OUT OF SHOTS!";
+            : stageTimeLeft === 0
+              ? "TIME'S UP!"
+              : "OUT OF SHOTS!";
       ctx.fillText(title, width / 2, height / 2 - 20);
 
       ctx.fillStyle = "#e2e8f0";

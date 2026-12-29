@@ -18,6 +18,7 @@
   const CANNON_LENGTH = 56;
   const CANNON_RADIUS = 20;
   const MAX_SHOTS = 5;
+  const STAGE_DURATION = 60;
 
   const STATES = {
     BOOT: "boot",
@@ -28,6 +29,9 @@
 
   let state = STATES.BOOT;
   let shotsLeft = MAX_SHOTS;
+  let score = 0;
+  let stageTimeLeft = STAGE_DURATION;
+  let lastCombo = 1;
 
   let width = 0;
   let height = 0;
@@ -59,6 +63,9 @@
   function restartStage() {
     projectiles.length = 0;
     shotsLeft = MAX_SHOTS;
+    score = 0;
+    stageTimeLeft = STAGE_DURATION;
+    lastCombo = 1;
     cannon.angle = -Math.PI / 4;
     cannon.power = 670;
     positionEntities();
@@ -140,6 +147,7 @@
       vx: Math.cos(cannon.angle) * cannon.power,
       vy: Math.sin(cannon.angle) * cannon.power,
       radius: 8,
+      hits: 0,
     });
   }
 
@@ -207,6 +215,12 @@
 
   function update(dt) {
     if (state !== STATES.PLAY) {
+      return;
+    }
+
+    stageTimeLeft = Math.max(0, stageTimeLeft - dt);
+    if (stageTimeLeft === 0) {
+      setState(STATES.LOSE);
       return;
     }
 
@@ -301,8 +315,13 @@
       for (const t of targets) {
         if (!t.hit && Math.hypot(p.x - t.x, p.y - t.y) <= p.radius + t.radius) {
           t.hit = true;
-          projectiles.splice(i, 1);
+          p.hits += 1;
+          lastCombo = p.hits;
+          const timeBonus = Math.floor(stageTimeLeft);
+          score += (100 + timeBonus) * p.hits;
+
           if (targets.every((item) => item.hit)) {
+            projectiles.splice(i, 1);
             setState(STATES.WIN);
           }
           break;
@@ -454,19 +473,20 @@
     const remainingTargets = targets.filter((t) => !t.hit).length;
 
     ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
-    ctx.fillRect(12, 12, 360, 122);
+    ctx.fillRect(12, 12, 380, 146);
 
     ctx.fillStyle = "#f8fafc";
     ctx.font = "600 15px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     ctx.fillText(`State: ${state.toUpperCase()}  |  Targets: ${remainingTargets}`, 22, 20);
-    ctx.fillText(`Angle: ${angleDeg}°  |  Power: ${Math.round(cannon.power)} px/s`, 22, 44);
-    ctx.fillText(`Shots Left: ${shotsLeft}`, 22, 68);
+    ctx.fillText(`Score: ${score}  |  Time: ${Math.ceil(stageTimeLeft)}s  |  Combo: ${lastCombo}x`, 22, 44);
+    ctx.fillText(`Angle: ${angleDeg}°  |  Power: ${Math.round(cannon.power)} px/s`, 22, 68);
+    ctx.fillText(`Shots Left: ${shotsLeft}`, 22, 92);
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "13px system-ui, sans-serif";
-    ctx.fillText("Aim: Mouse/Touch | Power: W/S or Arrows", 22, 94);
-    ctx.fillText("Launch: Space | Restart: R", 22, 112);
+    ctx.fillText("Aim: Mouse/Touch | Power: W/S or Arrows", 22, 118);
+    ctx.fillText("Launch: Space | Restart: R", 22, 136);
   }
 
   function drawObstacles() {

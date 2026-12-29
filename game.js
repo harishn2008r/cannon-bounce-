@@ -148,6 +148,16 @@
     y: 0,
     angle: -Math.PI / 4,
     power: 670,
+    recoil: 0,
+    flash: 0,
+  };
+
+  const STAGE_THEMES = {
+    1: { accent: "#38bdf8", barrel: "#475569", trim: "#7dd3fc" },
+    2: { accent: "#34d399", barrel: "#334155", trim: "#6ee7b7" },
+    3: { accent: "#2dd4bf", barrel: "#1e293b", trim: "#5eead4" },
+    4: { accent: "#fbbf24", barrel: "#3f3f46", trim: "#fde047" },
+    5: { accent: "#a855f7", barrel: "#312e81", trim: "#d8b4fe" },
   };
 
   const targets = [];
@@ -307,6 +317,8 @@
       return;
     }
     shotsLeft -= 1;
+    cannon.recoil = 1;
+    cannon.flash = 1;
     playCannonBlast();
     const muzzleX = cannon.x + Math.cos(cannon.angle) * CANNON_LENGTH;
     const muzzleY = cannon.y + Math.sin(cannon.angle) * CANNON_LENGTH;
@@ -398,6 +410,8 @@
     }
 
     stageClock += dt;
+    cannon.recoil = Math.max(0, cannon.recoil - dt * 6);
+    cannon.flash = Math.max(0, cannon.flash - dt * 8);
     stageTimeLeft = Math.max(0, stageTimeLeft - dt);
     if (stageTimeLeft === 0) {
       setState(STATES.LOSE);
@@ -610,23 +624,59 @@
   function drawCannon() {
     drawTrajectoryPreview();
 
+    const theme = STAGE_THEMES[currentStage] || STAGE_THEMES[1];
+    const recoilOffset = cannon.recoil * 10;
+
     ctx.save();
     ctx.translate(cannon.x, cannon.y);
     ctx.rotate(cannon.angle);
 
-    // Barrel
-    ctx.fillStyle = "#475569";
-    ctx.fillRect(0, -10, CANNON_LENGTH, 20);
+    // Muzzle flash on fire
+    if (cannon.flash > 0) {
+      ctx.save();
+      ctx.globalAlpha = cannon.flash;
+      ctx.fillStyle = "#fef08a";
+      ctx.beginPath();
+      ctx.arc(CANNON_LENGTH - recoilOffset + 10, 0, 14 * cannon.flash + 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.accent;
+      ctx.beginPath();
+      ctx.arc(CANNON_LENGTH - recoilOffset + 14, 0, 8 * cannon.flash + 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Tapered barrel with recoil
+    ctx.fillStyle = theme.barrel;
+    ctx.beginPath();
+    ctx.moveTo(-recoilOffset, -12);
+    ctx.lineTo(CANNON_LENGTH - recoilOffset, -8);
+    ctx.lineTo(CANNON_LENGTH - recoilOffset, 8);
+    ctx.lineTo(-recoilOffset, 12);
+    ctx.closePath();
+    ctx.fill();
+
+    // Barrel trim & muzzle ring
+    ctx.fillStyle = theme.trim;
+    ctx.fillRect(CANNON_LENGTH - recoilOffset - 6, -10, 6, 20);
+    ctx.fillStyle = theme.accent;
+    ctx.fillRect(10 - recoilOffset, -3, CANNON_LENGTH - 22, 6);
     ctx.restore();
 
-    // Base
+    // Carriage / wheel base
     ctx.beginPath();
     ctx.arc(cannon.x, cannon.y, CANNON_RADIUS, 0, Math.PI * 2);
     ctx.fillStyle = "#0f172a";
     ctx.fill();
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 3.5;
+    ctx.strokeStyle = theme.accent;
     ctx.stroke();
+
+    // Inner hub
+    ctx.beginPath();
+    ctx.arc(cannon.x, cannon.y, 7, 0, Math.PI * 2);
+    ctx.fillStyle = theme.trim;
+    ctx.fill();
   }
 
   function drawMascot() {

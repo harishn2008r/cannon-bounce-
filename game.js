@@ -232,13 +232,27 @@
   }
 
   function drawCannon() {
+    // Aim guide line
+    const guideLen = 30 + ((cannon.power - MIN_POWER) / (MAX_POWER - MIN_POWER)) * 60;
     ctx.save();
     ctx.translate(cannon.x, cannon.y);
     ctx.rotate(cannon.angle);
+
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.45)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(CANNON_LENGTH, 0);
+    ctx.lineTo(CANNON_LENGTH + guideLen, 0);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Barrel
     ctx.fillStyle = "#475569";
     ctx.fillRect(0, -10, CANNON_LENGTH, 20);
     ctx.restore();
 
+    // Base
     ctx.beginPath();
     ctx.arc(cannon.x, cannon.y, CANNON_RADIUS, 0, Math.PI * 2);
     ctx.fillStyle = "#0f172a";

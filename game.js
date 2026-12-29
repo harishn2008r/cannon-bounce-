@@ -29,9 +29,13 @@
   };
 
   let state = STATES.BOOT;
+  let currentStage = 1;
+  const TOTAL_STAGES = 5;
   let shotsLeft = MAX_SHOTS;
   let score = 0;
   let stageTimeLeft = STAGE_DURATION;
+  let stageClock = 0;
+  let windX = 0;
   let lastCombo = 1;
 
   let width = 0;
@@ -68,11 +72,13 @@
     return 1;
   }
 
-  function restartStage() {
+  function restartStage(stageNum = currentStage) {
+    currentStage = Math.max(1, Math.min(TOTAL_STAGES, stageNum));
     projectiles.length = 0;
     shotsLeft = MAX_SHOTS;
     score = 0;
     stageTimeLeft = STAGE_DURATION;
+    stageClock = 0;
     lastCombo = 1;
     cannon.angle = -Math.PI / 4;
     cannon.power = 670;
@@ -85,31 +91,75 @@
     cannon.y = height - 60;
 
     targets.length = 0;
-    targets.push(
-      { x: width * 0.45, y: height - 250, radius: 24, hit: false },
-      { x: width * 0.72, y: height - 180, radius: 24, hit: false },
-      { x: Math.max(width - 100, width * 0.86), y: height - 100, radius: 22, hit: false }
-    );
-
     springPads.length = 0;
-    springPads.push(
-      { x: width * 0.34, y: height - 48, w: 96, h: 12 },
-      { x: width * 0.62, y: height - 48, w: 96, h: 12 }
-    );
-
     bumperOrbs.length = 0;
-    bumperOrbs.push({
-      x: width * 0.56,
-      y: height - 250,
-      radius: 26,
-    });
-
     stoneWalls.length = 0;
-    // Static platforms
-    stoneWalls.push(
-      { x: width * 0.66, y: height - 135, w: 120, h: 20 },
-      { x: width * 0.48, y: height - 140, w: 24, h: 104 }
-    );
+    windX = 0;
+
+    if (currentStage === 1) {
+      // Stage 1: Static platforms & spring pads
+      targets.push(
+        { x: width * 0.45, y: height - 250, radius: 24, hit: false },
+        { x: width * 0.72, y: height - 180, radius: 24, hit: false },
+        { x: Math.max(width - 100, width * 0.86), y: height - 100, radius: 22, hit: false }
+      );
+      springPads.push(
+        { x: width * 0.34, y: height - 48, w: 96, h: 12 },
+        { x: width * 0.62, y: height - 48, w: 96, h: 12 }
+      );
+      bumperOrbs.push({ x: width * 0.56, y: height - 250, radius: 26 });
+      stoneWalls.push(
+        { x: width * 0.66, y: height - 135, w: 120, h: 20 },
+        { x: width * 0.48, y: height - 140, w: 24, h: 104 }
+      );
+    } else if (currentStage === 2) {
+      // Stage 2: Moving platforms
+      targets.push(
+        { x: width * 0.42, y: height - 270, radius: 24, hit: false },
+        { x: width * 0.68, y: height - 230, radius: 24, hit: false },
+        { x: width * 0.84, y: height - 150, radius: 22, hit: false }
+      );
+      springPads.push({ x: width * 0.32, y: height - 48, w: 96, h: 12 });
+      stoneWalls.push(
+        { x: width * 0.42, baseX: width * 0.42, y: height - 170, w: 110, h: 18, moveX: 70, speed: 2.0 },
+        { x: width * 0.68, baseX: width * 0.68, y: height - 130, w: 110, h: 18, moveX: -65, speed: 2.4 }
+      );
+    } else if (currentStage === 3) {
+      // Stage 3: Wind
+      windX = -160;
+      targets.push(
+        { x: width * 0.48, y: height - 240, radius: 24, hit: false },
+        { x: width * 0.72, y: height - 260, radius: 24, hit: false },
+        { x: width * 0.85, y: height - 130, radius: 22, hit: false }
+      );
+      springPads.push({ x: width * 0.4, y: height - 48, w: 100, h: 12 });
+      stoneWalls.push({ x: width * 0.6, y: height - 145, w: 24, h: 109 });
+    } else if (currentStage === 4) {
+      // Stage 4: Elevators (vertical moving platforms)
+      targets.push(
+        { x: width * 0.46, y: height - 280, radius: 24, hit: false },
+        { x: width * 0.7, y: height - 210, radius: 24, hit: false },
+        { x: width * 0.86, y: height - 260, radius: 22, hit: false }
+      );
+      springPads.push({ x: width * 0.3, y: height - 48, w: 90, h: 12 });
+      stoneWalls.push(
+        { x: width * 0.44, y: height - 160, baseY: height - 160, w: 96, h: 18, moveY: 65, speed: 2.2 },
+        { x: width * 0.68, y: height - 140, baseY: height - 140, w: 96, h: 18, moveY: -65, speed: 2.5 }
+      );
+    } else if (currentStage === 5) {
+      // Stage 5: Dual bumpers
+      targets.push(
+        { x: width * 0.48, y: height - 290, radius: 23, hit: false },
+        { x: width * 0.72, y: height - 270, radius: 23, hit: false },
+        { x: width * 0.87, y: height - 160, radius: 22, hit: false }
+      );
+      springPads.push({ x: width * 0.35, y: height - 48, w: 96, h: 12 });
+      bumperOrbs.push(
+        { x: width * 0.48, y: height - 185, radius: 26 },
+        { x: width * 0.7, y: height - 175, radius: 26 }
+      );
+      stoneWalls.push({ x: width * 0.58, y: height - 130, w: 24, h: 94 });
+    }
   }
 
   function resizeCanvas() {
@@ -191,7 +241,16 @@
   window.addEventListener("keydown", (e) => {
     const key = e.key.toLowerCase();
     if (key === "r" && !e.repeat) {
-      restartStage();
+      restartStage(currentStage);
+      return;
+    }
+    if (key >= "1" && key <= "5" && !e.repeat) {
+      restartStage(Number(key));
+      return;
+    }
+    if (key === "n" && !e.repeat && state === STATES.WIN) {
+      const next = currentStage < TOTAL_STAGES ? currentStage + 1 : 1;
+      restartStage(next);
       return;
     }
     if (key === "w" || e.key === "ArrowUp") {
@@ -224,10 +283,20 @@
       return;
     }
 
+    stageClock += dt;
     stageTimeLeft = Math.max(0, stageTimeLeft - dt);
     if (stageTimeLeft === 0) {
       setState(STATES.LOSE);
       return;
+    }
+
+    for (const wall of stoneWalls) {
+      if (wall.moveX) {
+        wall.x = wall.baseX + Math.sin(stageClock * wall.speed) * wall.moveX;
+      }
+      if (wall.moveY) {
+        wall.y = wall.baseY + Math.sin(stageClock * wall.speed) * wall.moveY;
+      }
     }
 
     if (keys.up) {
@@ -241,6 +310,7 @@
 
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
+      p.vx += windX * dt;
       p.vy += GRAVITY * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -369,6 +439,7 @@
     const maxSteps = 28;
 
     for (let i = 0; i < maxSteps; i++) {
+      vx += windX * stepDt;
       vy += GRAVITY * stepDt;
       px += vx * stepDt;
       py += vy * stepDt;
@@ -485,14 +556,15 @@
     ctx.font = "600 15px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
-    ctx.fillText(`State: ${state.toUpperCase()}  |  Targets: ${remainingTargets}`, 22, 20);
+    const windLabel = windX !== 0 ? `  |  Wind: ${windX} px/s²` : "";
+    ctx.fillText(`Stage: ${currentStage}/${TOTAL_STAGES}  |  Targets: ${remainingTargets}${windLabel}`, 22, 20);
     ctx.fillText(`Score: ${score}  |  Time: ${Math.ceil(stageTimeLeft)}s  |  Combo: ${lastCombo}x`, 22, 44);
     ctx.fillText(`Angle: ${angleDeg}°  |  Power: ${Math.round(cannon.power)} px/s`, 22, 68);
     ctx.fillText(`Shots Left: ${shotsLeft}`, 22, 92);
     ctx.fillStyle = "#cbd5e1";
     ctx.font = "13px system-ui, sans-serif";
     ctx.fillText("Aim: Mouse/Touch | Power: W/S or Arrows", 22, 118);
-    ctx.fillText("Launch: Space | Restart: R", 22, 136);
+    ctx.fillText("Launch: Space | Restart: R | Stages: 1-5", 22, 136);
   }
 
   function drawObstacles() {
@@ -571,7 +643,11 @@
       ctx.fillStyle = "#e2e8f0";
       ctx.font = "500 18px system-ui, sans-serif";
       const subtitle =
-        state === STATES.BOOT ? "Press Space to Start" : "Press R to Restart Stage";
+        state === STATES.BOOT
+          ? "Press Space to Start"
+          : state === STATES.WIN
+            ? "Press N for Next Stage | R to Restart"
+            : "Press R to Restart Stage";
       ctx.fillText(subtitle, width / 2, height / 2 + 24);
 
       if (state === STATES.WIN) {
